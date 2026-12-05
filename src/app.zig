@@ -36,7 +36,7 @@ pub const uWSApp = opaque {
     pub const post = AppMethod(.POST);
     pub const put = AppMethod(.PUT);
     pub const options = AppMethod(.OPTIONS);
-    pub const del = AppMethod(.DEL);
+    pub const delete = AppMethod(.DELETE);
     pub const patch = AppMethod(.PATCH);
     pub const head = AppMethod(.HEAD);
     pub const connect = AppMethod(.CONNECT);
@@ -63,16 +63,16 @@ pub const uWSApp = opaque {
         for (g.list.items) |item| {
             const pattern = try std.mem.concatWithSentinel(g.alloc, u8, &.{ g.base_path, item.pattern }, 0);
             switch (item.method) {
-                .GET => self.rawGet(pattern, item.handler),
-                .POST => self.rawPost(pattern, item.handler),
-                .PUT => self.rawPut(pattern, item.handler),
-                .OPTIONS => self.rawOptions(pattern, item.handler),
-                .DELETE => self.rawDel(pattern, item.handler),
-                .PATCH => self.rawPatch(pattern, item.handler),
-                .HEAD => self.rawHead(pattern, item.handler),
-                .CONNECT => self.rawConnect(pattern, item.handler),
-                .TRACE => self.rawTrace(pattern, item.handler),
-                .ANY => self.rawAny(pattern, item.handler),
+                .GET => self.get(pattern, item.handler),
+                .POST => self.post(pattern, item.handler),
+                .PUT => self.put(pattern, item.handler),
+                .OPTIONS => self.options(pattern, item.handler),
+                .DELETE => self.delete(pattern, item.handler),
+                .PATCH => self.patch(pattern, item.handler),
+                .HEAD => self.head(pattern, item.handler),
+                .CONNECT => self.connect(pattern, item.handler),
+                .TRACE => self.trace(pattern, item.handler),
+                .ANY => self.any(pattern, item.handler),
             }
         }
     }
@@ -84,7 +84,7 @@ pub const uWSApp = opaque {
                 .POST => _ = self.post(g.base_path ++ item.pattern, item.handler),
                 .PUT => _ = self.put(g.base_path ++ item.pattern, item.handler),
                 .OPTIONS => _ = self.options(g.base_path ++ item.pattern, item.handler),
-                .DELETE => _ = self.del(g.base_path ++ item.pattern, item.handler),
+                .DELETE => _ = self.delete(g.base_path ++ item.pattern, item.handler),
                 .PATCH => _ = self.patch(g.base_path ++ item.pattern, item.handler),
                 .HEAD => _ = self.head(g.base_path ++ item.pattern, item.handler),
                 .CONNECT => _ = self.connect(g.base_path ++ item.pattern, item.handler),
@@ -180,17 +180,20 @@ pub const uWSApp = opaque {
     fn AppMethod(comptime method: InternalMethod) fn (self: *uWSApp, pattern: [:0]const u8, handler: c.MethodHandler) *uWSApp {
         comptime {
             const upper_method = @tagName(method);
-            const lower_method: [8]u8, const len: usize = blk: {
-                var temp_down: [8]u8 = undefined;
-                var i: usize = 0;
-                for (upper_method) |char| {
-                    temp_down[i] = std.ascii.toLower(char);
-                    i += 1;
-                }
-                break :blk .{ temp_down, i };
-            };
-
             const log_str = std.fmt.comptimePrint("Registering {s} route: ", .{upper_method}) ++ "{s}";
+
+            const lower_method = switch (method) {
+                .GET => "get",
+                .POST => "post",
+                .PUT => "put",
+                .OPTIONS => "options",
+                .DELETE => "del",
+                .PATCH => "patch",
+                .HEAD => "head",
+                .CONNECT => "connect",
+                .TRACE => "trace",
+                .ANY => "any",
+            };
 
             return struct {
                 fn f(self: *uWSApp, pattern: [:0]const u8, handler: c.MethodHandler) *uWSApp {
@@ -198,7 +201,7 @@ pub const uWSApp = opaque {
                         info(log_str, .{pattern});
                     }
 
-                    return @field(c, "uws_app_" ++ lower_method[0..len])(self, pattern, handler);
+                    return @field(c, "uws_app_" ++ lower_method)(self, pattern.ptr, handler);
                 }
             }.f;
         }

@@ -7,26 +7,20 @@ const InternalMethod = @import("./internal.zig").InternalMethod;
 const ListType = struct {
     method: InternalMethod,
     pattern: [:0]const u8,
-    handler: c.uws_method_handler,
+    handler: c.MethodHandler,
 };
 
 const ArrayList = std.ArrayListUnmanaged(ListType);
 
 pub const ComptimeGroup = struct {
-    const InternalListType = struct {
-        method: InternalMethod,
-        pattern: [:0]const u8,
-        handler: c.MethodHandler,
-    };
-
     base_path: [:0]const u8,
-    list: []const InternalListType,
+    list: []const ListType,
 
     pub const get = CreateGroupFn(.GET);
     pub const post = CreateGroupFn(.POST);
     pub const put = CreateGroupFn(.PUT);
     pub const options = CreateGroupFn(.OPTIONS);
-    pub const del = CreateGroupFn(.DELETE);
+    pub const delete = CreateGroupFn(.DELETE);
     pub const patch = CreateGroupFn(.PATCH);
     pub const head = CreateGroupFn(.HEAD);
     pub const connect = CreateGroupFn(.CONNECT);
@@ -37,7 +31,7 @@ pub const ComptimeGroup = struct {
         comptime {
             var s = @constCast(self);
             for (grp.list) |item| {
-                s.list = s.list ++ .{InternalListType{
+                s.list = s.list ++ .{ListType{
                     .method = item.method,
                     .pattern = grp.base_path ++ item.pattern,
                     .handler = item.handler,
@@ -51,7 +45,7 @@ pub const ComptimeGroup = struct {
         comptime {
             var s = @constCast(self);
             for (grp.list) |item| {
-                s.list = s.list ++ .{InternalListType{
+                s.list = s.list ++ .{ListType{
                     .method = item.method,
                     .pattern = item.pattern,
                     .handler = item.handler,
@@ -73,7 +67,7 @@ pub const ComptimeGroup = struct {
             inline fn temp(self: *const ComptimeGroup, comptime pattern: [:0]const u8, handler: c.MethodHandler) *const ComptimeGroup {
                 comptime {
                     var s = @constCast(self);
-                    s.list = s.list ++ .{InternalListType{ .method = method, .pattern = pattern, .handler = handler }};
+                    s.list = s.list ++ .{ListType{ .method = method, .pattern = pattern, .handler = handler }};
                     return self;
                 }
             }
@@ -90,7 +84,7 @@ pub const Group = struct {
     pub const post = CreateGroupFn(.POST);
     pub const put = CreateGroupFn(.PUT);
     pub const options = CreateGroupFn(.OPTIONS);
-    pub const del = CreateGroupFn(.DELETE);
+    pub const delete = CreateGroupFn(.DELETE);
     pub const patch = CreateGroupFn(.PATCH);
     pub const head = CreateGroupFn(.HEAD);
     pub const connect = CreateGroupFn(.CONNECT);
